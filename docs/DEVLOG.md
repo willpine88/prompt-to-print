@@ -19,3 +19,13 @@
 - Chạy `python3 -B cube.py && python3 -B -m unittest -v` trong môi trường Linux/Python 3.12: **2/2 test đạt**. Khối 20 × 20 × 20 mm, 8 đỉnh, 12 tam giác; SHA-256 fixture: `f6c53c534267eb75229a5f52ecd003a840f03611cfae85328853b8b552298b05`.
 - **Chưa kiểm:** chạy NSH native, GPU viewport và slice bằng Bambu Studio trên Windows; chưa kết nối máy in. Chưa qua Phase 0.
 - **Bước kế:** Chạy checklist trên Windows với NSH và Bambu Studio đã cài. Ghi phiên bản, kết quả mở fixture, layer preview và lỗi nếu có trước khi chuyển sang Agent/CAD.
+
+## 13/12/2026 · Phiên 03 · Prototype Phase 1
+
+- Ba agent Astra 6.3 Ultra code song song: bộ dựng clicker, vỏ UI NSH, và CLI đầu-cuối. Không chờ máy Windows để viết hoặc kiểm thử logic.
+- Giao diện NSH: lệnh tiếng Việt theo mẫu, chỉnh kích thước, chữ COCA, undo/redo/reset, lưu/mở một bản nháp và sơ đồ 2D. Nút xuất tạo 3MF hình học trong thư mục riêng của ứng dụng.
+- Bộ dựng có thân kín với lỗ vuông xuyên, nắp tách riêng và chữ nổi 0,6 mm. Core TypeScript dùng chung cho UI và CLI; phần Rust/GPU và adapter LLM chưa có. Không nhúng profile slicer hay lệnh in.
+- Từ checkout GitHub trên Linux/Node 24.24.0: **7/7 test đạt**. Xuất thử COCA, kiểm cấu trúc ZIP/XML, kích thước, các cạnh ghép kín và bảo vệ không ghi đè trên CLI.
+- NSH 0.9.0 trên Linux: `nsh check`, `nsh build`, `nsh test` thành công, **2/2 test headless đạt**. Thử nút xuất trong HOME cô lập: 3MF hợp lệ ở mức gói ZIP, byte trùng với bộ dựng hình.
+- **Chưa kiểm:** cửa sổ desktop Windows, đóng gói, GPU 3D, độ vừa switch, Bambu Studio slice và in trực tiếp. Đây là prototype, chưa qua toàn bộ cổng Phase 0 hoặc Phase 1.
+- Mốc kế: kết nối provider LLM với schema typed và kiểm chứng mở/slice 3MF qua Bambu CLI. Không khởi động job in tự động.
