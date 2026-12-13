@@ -11,3 +11,11 @@
 
 - Đổi phạm vi kho mã sang Public; rà tài liệu trước khi công bố.
 - Mốc kế: spike NSH native và viewport trên Windows; xác nhận bản CLI slice được fixture bằng profile đã resolve. Chưa công bố hỗ trợ in trực tiếp.
+
+### Kết quả phiên 02
+
+- Đã tạo kho mã Public và commit README, PRD, nhật ký lên `main`. Tài liệu công khai không chứa thông tin đăng nhập hay dữ liệu cá nhân của người dùng.
+- Thêm [checklist Windows/NSH](WINDOWS-SMOKE.md) và [bộ sinh fixture 3MF](../tools/phase0/README.md). Astra rà tài liệu Windows và một agent tạo fixture/kiểm thử độc lập.
+- Chạy `python3 -B cube.py && python3 -B -m unittest -v` trong môi trường Linux/Python 3.12: **2/2 test đạt**. Khối 20 × 20 × 20 mm, 8 đỉnh, 12 tam giác; SHA-256 fixture: `f6c53c534267eb75229a5f52ecd003a840f03611cfae85328853b8b552298b05`.
+- **Chưa kiểm:** chạy NSH native, GPU viewport và slice bằng Bambu Studio trên Windows; chưa kết nối máy in. Chưa qua Phase 0.
+- **Bước kế:** Chạy checklist trên Windows với NSH và Bambu Studio đã cài. Ghi phiên bản, kết quả mở fixture, layer preview và lỗi nếu có trước khi chuyển sang Agent/CAD.
