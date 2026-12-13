@@ -29,3 +29,8 @@
 - NSH 0.9.0 trên Linux: `nsh check`, `nsh build`, `nsh test` thành công, **2/2 test headless đạt**. Thử nút xuất trong HOME cô lập: 3MF hợp lệ ở mức gói ZIP, byte trùng với bộ dựng hình.
 - **Chưa kiểm:** cửa sổ desktop Windows, đóng gói, GPU 3D, độ vừa switch, Bambu Studio slice và in trực tiếp. Đây là prototype, chưa qua toàn bộ cổng Phase 0 hoặc Phase 1.
 - Mốc kế: kết nối provider LLM với schema typed và kiểm chứng mở/slice 3MF qua Bambu CLI. Không khởi động job in tự động.
+
+### Đóng gói thử sau phiên 03
+
+- `nsh package --target windows` chạy thành công trên Linux với runner NSH 0.9.0 x64 đã đối chiếu checksum. Đã kiểm tra ZIP và thấy EXE PE32+ x64, thư mục `nsh/` và giấy phép NSH trong gói.
+- SHA-256 ZIP: `d71e26a4093667141c12d02d54c39c3db8b5854a0a23fc08a513afc6315a8d5d`. Bản portable, chưa ký số, **chưa chạy thử trên Windows**. Không có kết nối máy in.
