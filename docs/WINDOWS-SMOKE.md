@@ -1,6 +1,6 @@
 # Phase 0 · Kiểm tra trên Windows
 
-**Trạng thái: chưa chạy trên Windows.** Các bước dưới đây không kết nối hoặc khởi động máy in.
+**Trạng thái:** Chủ dự án xác nhận mở được EXE portable ở preview 1. Chưa xác nhận các bước còn lại trên Windows. Các bước dưới đây không kết nối hoặc khởi động máy in.
 
 Dùng Windows 11 có phiên desktop, NSH 0.9.0, Rust/MSVC, Visual Studio C++ Build Tools và Windows SDK. Để có mẫu đối chứng, chạy `nsh init viewport-probe --template mixed` ở thư mục thử nghiệm riêng rồi vào thư mục ứng dụng có `nsh.json`. Không khởi tạo đè lên repo.
 

@@ -31,3 +31,28 @@ test("load saved draft and retain it after an invalid command", async () => {
   expect(app.texts()).toContain("Chữ nổi 0.6 mm: COCA");
   expect(app.texts().join(" ")).toContain("Lỗ vuông 14 mm");
 });
+
+test("orbit and zoom without editing the model, inspect each part or the top plan", async () => {
+  const app = await open("./App.tsx", { width: 850, height: 600, platform: "windows" });
+  expect(app.texts()).toContain("3D · 24° · 100%");
+  await app.press("Xoay phải");
+  await app.press("Phóng to");
+  expect(app.texts()).toContain("3D · 54° · 125%");
+  await app.press("Xoay trái");
+  await app.press("Thu nhỏ");
+  await app.drag("orbit", { x: 100, y: 12 });
+  expect(app.texts()).toContain("3D · 334° · 100%");
+  await app.press("Đặt lại góc");
+  expect(app.texts()).toContain("3D · 24° · 100%");
+  await app.press("Nắp");
+  await app.press("Đổi chữ thành COCA");
+  await app.press("Thân");
+  await app.press("Sơ đồ 2D");
+  expect(app.shows("plan")).toBe(true);
+  expect(app.shows("orbit")).toBe(false);
+  await app.press("Cả bộ");
+  expect(app.shows("orbit")).toBe(true);
+  expect(app.texts()).toContain("Chữ nổi 0.6 mm: COCA");
+  await app.press("Hoàn tác");
+  expect(app.texts()).toContain("Chữ nổi 0.6 mm: DEMO");
+});

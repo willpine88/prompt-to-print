@@ -39,3 +39,12 @@
 
 - Đã tạo [GitHub pre-release v0.1.0-preview.1](https://github.com/willpine88/prompt-to-print/releases/tag/v0.1.0-preview.1) ở commit `2460114` (chỉ thêm nhật ký so với commit code `1371fab`) và tải ZIP portable Windows x64 lên mục Assets.
 - GitHub báo 25,6 MiB; SHA-256 do GitHub hiển thị trùng `d71e26a4093667141c12d02d54c39c3db8b5854a0a23fc08a513afc6315a8d5d` của file gốc. Đây không phải bản mới nhất ổn định. Chưa chạy trên Windows và chưa ký số.
+
+## 13/12/2026 · Phiên 05 · Xem mẫu 3D và Agent
+
+- Chủ dự án xác nhận mở được EXE từ preview 1 trên máy Windows. Đây là kiểm tra khởi chạy, chưa xác nhận render 3D, xuất tệp, cắt lớp hay in trên máy thật.
+- Giao ba nhánh độc lập cho GPT-6.3 Astra Ultra: xem model 3D từ mesh xuất, kết nối Agent trong NSH, và cầu nối LLM cục bộ. Không dùng máy Windows của chủ dự án để build.
+- Khung xem 3D dùng Canvas và chung mesh xuất 3MF. Kéo để xoay, có nút thu phóng, xem riêng thân/nắp và chế độ sơ đồ 2D. Không dùng GPU riêng.
+- Agent Bridge chỉ nghe trên loopback, ghép nối bằng mã phiên. Khi chọn gọi AI, Bridge gửi câu lệnh và sáu trường tham số đến OpenAI; API key ở tiến trình Bridge. App kiểm tra đầu ra và chỉ áp dụng sau khi người dùng duyệt. Chế độ mặc định vẫn offline.
+- Linux/Node 24: **19/19 test đạt** cho hình học, 3MF, khung xem và Bridge. NSH 0.9.0: check/build đạt, **8/8 test UI headless đạt**. Ca bổ sung dùng app qua HTTP loopback thật với Provider thử nghiệm; xác nhận sửa chữ, giữ lỗ 14 mm, hỏi lại khi chưa rõ và hoàn tác.
+- Đóng gói bản portable Windows x64 v0.1.1. Chưa gọi OpenAI với key thật, chưa chạy bản Windows mới trên máy thật, chưa cắt lớp hay in. Bước kế: smoke test bản mới và thử CLI slice với profile A2L đã resolve.

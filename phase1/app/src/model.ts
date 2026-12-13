@@ -84,13 +84,16 @@ export const FONT: Record<string, string> = {
   Y:"55222", Z:"71247", 0:"75557", 1:"26227", 2:"71247", 3:"71317",
   4:"55711", 5:"74617", 6:"34757", 7:"71122", 8:"75757", 9:"75716",
 };
-type Point = [number, number, number];
+export type Point = [number, number, number];
 type Loop = [number, number, number, number];
+
+/** Shared by the viewport and the 3MF writer; every quad is planar and convex. */
+export type PartMesh = { vertices: Point[]; quads: Loop[] };
 
 class Mesh {
   ids = new Map<string, number>();
-  vertices: string[] = [];
-  triangles: string[] = [];
+  vertices: Point[] = [];
+  quads: Loop[] = [];
 
   vertex(p: Point): number {
     const [x, y, z] = p.map(n => Math.round(n * 1e6) / 1e6);
@@ -99,7 +102,7 @@ class Mesh {
     if (found !== undefined) return found;
     const id = this.vertices.length;
     this.ids.set(key, id);
-    this.vertices.push('<vertex x="' + x + '" y="' + y + '" z="' + z + '"/>');
+    this.vertices.push([x,y,z]);
     return id;
   }
 
@@ -109,9 +112,7 @@ class Mesh {
   }
 
   quad(a: number, b: number, c: number, d: number) {
-    for (const [i,j,k] of [[a,b,c], [a,c,d]]) {
-      this.triangles.push('<triangle v1="' + i + '" v2="' + j + '" v3="' + k + '"/>');
-    }
+    this.quads.push([a,b,c,d]);
   }
 
   // Join two CCW loops, optionally selecting only exposed sides.
@@ -123,8 +124,13 @@ class Mesh {
   }
 
   xml(id: number, name: string) {
+    const triangle = (a: number, b: number, c: number) =>
+      '<triangle v1="' + a + '" v2="' + b + '" v3="' + c + '"/>';
+    const vertices = this.vertices.map(([x,y,z]) =>
+      '<vertex x="' + x + '" y="' + y + '" z="' + z + '"/>');
+    const triangles = this.quads.map(([a,b,c,d]) => triangle(a,b,c) + triangle(a,c,d));
     return '<object id="' + id + '" type="model" name="' + name + '"><mesh><vertices>' +
-      this.vertices.join("") + '</vertices><triangles>' + this.triangles.join("") +
+      vertices.join("") + '</vertices><triangles>' + triangles.join("") +
       '</triangles></mesh></object>';
   }
 }
@@ -199,9 +205,14 @@ function zip(parts: Record<string,string>): Uint8Array {
   return new Uint8Array(out);
 }
 
-export function to3mf(spec: ClickerSpec): Uint8Array {
+export function buildMeshes(spec: ClickerSpec): [Mesh, Mesh] {
   const errors = validateSpec(spec);
   if (errors.length) throw new Error(errors.join(" "));
+  return [base(spec), cap(spec)];
+}
+
+export function to3mf(spec: ClickerSpec): Uint8Array {
+  const [body, lid] = buildMeshes(spec);
   return zip({
     "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
@@ -209,7 +220,7 @@ export function to3mf(spec: ClickerSpec): Uint8Array {
     "_rels/.rels": '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
       '<Relationship Id="r1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" Target="/3D/3dmodel.model"/></Relationships>',
     "3D/3dmodel.model": '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>' +
-      base(spec).xml(1,"Base") + cap(spec).xml(2,"Cap") +
+      body.xml(1,"Base") + lid.xml(2,"Cap") +
       '</resources><build><item objectid="1"/><item objectid="2"/></build></model>',
   });
 }

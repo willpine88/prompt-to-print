@@ -1,8 +1,9 @@
-import { Canvas, Scroll, Storage, Text, View, signal } from "nsh";
+import { Scroll, Storage, Text, View, signal } from "nsh";
 import { Button, Input } from "nsh/base";
 import { mkdir, writeFile } from "fs/promises";
 import { DEFAULT_SPEC, parsePrompt, to3mf, validateSpec, type ClickerSpec } from "./model";
-import { drawPlan } from "./plan";
+import { BridgeError, changes, requestProposal } from "./agent-client";
+import { Preview } from "./Preview";
 
 const slot = "clicker.v1";
 const sample = "Tạo clicker 32x30x10 mm, lỗ switch 14 mm, thành 2 mm, chữ DEMO";
@@ -24,6 +25,10 @@ function Action(p: { title: string; run: () => void; primary?: boolean; disabled
 export function Studio() {
   const spec = signal<ClickerSpec>(DEFAULT_SPEC);
   const prompt = signal("");
+  const agent = signal(false);
+  const pairing = signal("");
+  const proposal = signal<ClickerSpec | null>(null);
+  const pending = signal<AbortController | null>(null);
   const undo = signal<ClickerSpec[]>([]);
   const redo = signal<ClickerSpec[]>([]);
   const busy = signal(false);
@@ -34,12 +39,55 @@ export function Studio() {
     failed.set(error);
     notice.set(text);
   }
+  function toggleAgent() {
+    if (busy()) return;
+    agent.set(!agent());
+    proposal.set(null);
+    pairing.set("");
+    report(agent() ? "Mở Agent Bridge trên máy để lấy mã phiên." : "Đang dùng lệnh cục bộ.");
+  }
+  function invalidate() {
+    if (proposal()) {
+      proposal.set(null);
+      report("Đã bỏ đề xuất. Gửi lại nếu cần.");
+    }
+  }
+  async function ask() {
+    if (!agent() || busy()) return;
+    const controller = new AbortController();
+    const current = spec(), text = prompt(), code = pairing();
+    proposal.set(null);
+    pending.set(controller);
+    busy.set(true);
+    report("Đang chờ đề xuất…");
+    try {
+      const result = await requestProposal(text, current, code, controller.signal);
+      if (controller.signal.aborted || current !== spec() || text !== prompt() || code !== pairing()) {
+        return report("Đã bỏ phản hồi. Mẫu vẫn giữ nguyên.");
+      }
+      if (result.kind === "clarify") return report("Cần làm rõ: " + result.question);
+      if (!changes(current, result.spec)) return report("Không có thông số nào thay đổi.");
+      proposal.set(result.spec);
+      report("Đề xuất chưa áp dụng:");
+    } catch (error) {
+      report(error instanceof BridgeError ? error.message : "Không thể tạo đề xuất.", true);
+    } finally {
+      pending.set(null);
+      busy.set(false);
+    }
+  }
+  function approve() {
+    const next = proposal();
+    if (busy() || !next) return;
+    commit(next, "Đã áp dụng đề xuất. Có thể hoàn tác.");
+  }
   function check(next: ClickerSpec) {
     const errors = validateSpec(next);
     if (errors.length) throw new Error(errors.join(" "));
   }
   function commit(next: ClickerSpec, message: string) {
     check(next);
+    proposal.set(null);
     if (JSON.stringify(next) !== JSON.stringify(spec())) {
       undo.set([...undo().slice(-39), spec()]);
       redo.set([]);
@@ -60,6 +108,7 @@ export function Studio() {
     const from = back ? undo : redo, to = back ? redo : undo;
     const next = from().at(-1);
     if (!next || busy()) return;
+    proposal.set(null);
     to.set([...to(), spec()]);
     from.set(from().slice(0, -1));
     spec.set(next);
@@ -111,19 +160,43 @@ export function Studio() {
       <Scroll style={{ flex: 1 }} contentStyle={{ padding: 20 }}>
         <View style={{ flexDirection: "row", gap: 18 }}>
           <View style={{ width: 330, backgroundColor: "#ffffff", borderRadius: 14, padding: 19, gap: 13 }}>
-            <Text style={{ color: teal, fontWeight: 700, fontSize: 12 }}>CLICKER   /   MẪU CỤC BỘ</Text>
+            <Text style={{ color: teal, fontWeight: 700, fontSize: 12 }}>{agent() ? "CLICKER   /   AGENT BRIDGE" : "CLICKER   /   MẪU CỤC BỘ"}</Text>
             <Text style={{ ...bold, fontSize: 23 }}>Chỉnh thiết kế</Text>
-            <Text style={small}>Dùng lệnh theo mẫu, không gọi AI. Kích thước tính bằng mm.</Text>
-            <Input testID="command" value={prompt()} onChange={e => prompt.set(e.value)}
-              onSubmit={e => apply(e.text)} multiline submitBehavior="submit" readonly={busy()}
+            <Action title={agent() ? "Về chế độ cục bộ" : "Dùng Agent Bridge"} run={toggleAgent} disabled={busy()} />
+            {agent() ? (
+              <View style={{ gap: 8 }}>
+                <Text style={small}>Khi bấm Gửi, yêu cầu và thông số mẫu (kể cả chữ) sẽ đến Agent Bridge trên máy. Nếu dùng AI, Bridge gửi dữ liệu này đến OpenAI. Không gửi tệp 3MF.</Text>
+                <Input testID="pairing" masked value={pairing()} autoCorrect={false} autoCapitalize="none" autoComplete="off"
+                  placeholder="Mã phiên, không phải API key" accessibilityLabel="Mã phiên Agent Bridge" readonly={busy()}
+                  onChange={e => { invalidate(); pairing.set(e.value); }}
+                  style={{ height: 38, padding: 8, borderRadius: 8, backgroundColor: "#f1f5f4", fontSize: 14, color: ink }} />
+              </View>
+            ) : <Text style={small}>Dùng lệnh theo mẫu, không gọi AI. Kích thước tính bằng mm.</Text>}
+            <Input testID="command" value={prompt()} onChange={e => { invalidate(); prompt.set(e.value); }}
+              onSubmit={e => { if (!agent()) apply(e.text); }} multiline submitBehavior={agent() ? "newline" : "submit"} readonly={busy()}
               accessibilityLabel="Lệnh chỉnh mẫu" placeholder={sample} autoCorrect={false}
               style={{ height: 88, padding: 12, borderRadius: 8, backgroundColor: "#f1f5f4", fontSize: 15, color: ink }} />
-            <Action title="Áp dụng" primary run={() => apply(prompt())} disabled={busy()} />
+            {pending() ? <Action title="Dừng chờ" run={() => pending()?.abort()} />
+              : agent() ? <Action title="Gửi yêu cầu" primary run={ask} disabled={busy()} />
+              : <Action title="Áp dụng" primary run={() => apply(prompt())} disabled={busy()} />}
             <Text style={{ ...small, color: failed() ? "#a02a24" : teal }} testID="notice">{notice()}</Text>
-            <Text style={bold}>Thử nhanh</Text>
-            <Action title="Thân 32 × 30 × 10 mm" run={() => apply("32x30x10 mm")} disabled={busy()} />
-            <Action title="Đổi chữ thành COCA" run={() => apply("đổi chữ thành COCA")} disabled={busy()} />
-            <Text style={small}>Thử “rộng 34”, “lỗ switch 14”, “dày 2” hoặc “xóa chữ”.</Text>
+            {proposal() ? (
+              <View style={{ gap: 9, padding: 12, borderRadius: 9, backgroundColor: "#edf8f3" }}>
+                <Text testID="changes" style={{ fontSize: 15, color: ink }}>{changes(spec(), proposal() ?? spec())}</Text>
+                <View style={row}>
+                  <Action title="Áp dụng đề xuất" primary run={approve} disabled={busy()} />
+                  <Action title="Bỏ qua" run={invalidate} disabled={busy()} />
+                </View>
+              </View>
+            ) : null}
+            {!agent() ? (
+              <View style={{ gap: 10 }}>
+                <Text style={bold}>Thử nhanh</Text>
+                <Action title="Thân 32 × 30 × 10 mm" run={() => apply("32x30x10 mm")} disabled={busy()} />
+                <Action title="Đổi chữ thành COCA" run={() => apply("đổi chữ thành COCA")} disabled={busy()} />
+                <Text style={small}>Thử “rộng 34”, “lỗ switch 14”, “dày 2” hoặc “xóa chữ”.</Text>
+              </View>
+            ) : null}
             <View style={row}>
               <Action title="Lưu nháp" run={() => file("save")} disabled={busy()} />
               <Action title="Mở bản lưu" run={() => file("open")} disabled={busy()} />
@@ -131,11 +204,7 @@ export function Studio() {
             <Text style={small}>Lưu nháp sẽ thay bản lưu trước trên máy.</Text>
           </View>
           <View style={{ flex: 1, gap: 12 }}>
-            <View style={{ borderRadius: 14, backgroundColor: "#15242e", padding: 16, gap: 8 }}>
-              <Text style={{ color: "#d1ebe9", fontWeight: 600 }}>Sơ đồ 2D  /  Nhìn từ trên</Text>
-              <Canvas testID="plan" style={{ height: 285 }} draw={(ctx, size) => drawPlan(ctx, size, spec())} />
-              <Text style={{ color: "#a9c4c8", fontSize: 13 }}>2 chi tiết   ·   Khoảng cách 5 mm</Text>
-            </View>
+            <Preview spec={spec()} />
             <View style={{ backgroundColor: "#ffffff", padding: 16, borderRadius: 12, gap: 9 }}>
               <Text style={bold}>{"01   Thân    " + mm(spec().width, spec().depth, spec().height)}</Text>
               <Text style={small}>{"Lỗ vuông " + mm(spec().switchCutout) + "    ·    Độ dày " + mm(spec().wall)}</Text>

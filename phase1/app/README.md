@@ -15,6 +15,6 @@ Dùng tên file mới; CLI không ghi đè. Ví dụ lệnh chỉnh cục bộ t
 
 ## Thử app NSH
 
-Cài NSH 0.9.0 theo [tài liệu chính thức](https://nsh.dev/docs/). Chạy `nsh check`, `nsh build`, `nsh test`, rồi `nsh run --target windows` trong thư mục chứa `nsh.json` trên Windows; xem [checklist phần cứng](../../docs/WINDOWS-SMOKE.md). Giao diện dùng sơ đồ 2D, có hoàn tác/làm lại và lưu một bản nháp. Nút xuất 3MF lưu vào thư mục `PromptToPrint` trong thư mục cá nhân. Kiểm thử headless không thay thế việc chạy cửa sổ Windows, viewport GPU hoặc máy in thật.
+Cài NSH 0.9.0 theo [tài liệu chính thức](https://nsh.dev/docs/). Chạy `nsh check`, `nsh build`, `nsh test`, rồi `nsh run --target windows` trong thư mục chứa `nsh.json` trên Windows; xem [checklist phần cứng](../../docs/WINDOWS-SMOKE.md). Giao diện xem mô hình 3D với xoay và phóng, có hoàn tác/làm lại và lưu một bản nháp. Nút xuất 3MF lưu vào thư mục `PromptToPrint` trong thư mục cá nhân. Kiểm thử headless không thay thế việc chạy cửa sổ Windows, viewport GPU hoặc máy in thật.
 
-Prototype hiện dùng bộ phân tích câu lệnh cục bộ, chưa gọi LLM. Tệp xuất chỉ chứa hình học để chuẩn bị bước slice; không có profile, gcode hay lệnh gửi máy.
+Mặc định chạy bộ phân tích câu lệnh cục bộ. Có thể thử AI bằng [Agent Bridge](../../phase2/agent-bridge/README.md). Tệp xuất chỉ chứa hình học để chuẩn bị bước slice; không có profile, gcode hay lệnh gửi máy.
