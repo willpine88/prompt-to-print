@@ -34,3 +34,8 @@
 
 - `nsh package --target windows` chạy thành công trên Linux với runner NSH 0.9.0 x64 đã đối chiếu checksum. Đã kiểm tra ZIP và thấy EXE PE32+ x64, thư mục `nsh/` và giấy phép NSH trong gói.
 - SHA-256 ZIP: `d71e26a4093667141c12d02d54c39c3db8b5854a0a23fc08a513afc6315a8d5d`. Bản portable, chưa ký số, **chưa chạy thử trên Windows**. Không có kết nối máy in.
+
+## 13/12/2026 · Phiên 04 · Phát hành preview
+
+- Đã tạo [GitHub pre-release v0.1.0-preview.1](https://github.com/willpine88/prompt-to-print/releases/tag/v0.1.0-preview.1) ở commit `2460114` (chỉ thêm nhật ký so với commit code `1371fab`) và tải ZIP portable Windows x64 lên mục Assets.
+- GitHub báo 25,6 MiB; SHA-256 do GitHub hiển thị trùng `d71e26a4093667141c12d02d54c39c3db8b5854a0a23fc08a513afc6315a8d5d` của file gốc. Đây không phải bản mới nhất ổn định. Chưa chạy trên Windows và chưa ký số.
