@@ -1,8 +1,12 @@
 # Prompt to Print · Thử trên Windows x64
 
-1. Giải nén toàn bộ ZIP vào thư mục mới. Mở `Prompt to Print.exe`; giữ thư mục `nsh` và các tệp đi kèm ở nguyên vị trí. Đây là bản portable thử nghiệm, không phải bộ cài ký số.
+1. Giải nén toàn bộ ZIP và giữ nguyên thư mục riêng của ứng dụng. Không chép EXE rời vào thư mục chứa tệp cá nhân. Mở `Prompt to Print.exe`; giữ thư mục `nsh` và các tệp đi kèm ở nguyên vị trí. Đây là bản portable thử nghiệm, không phải bộ cài ký số.
 2. Bấm **Đổi chữ thành COCA**, rồi xoay và phóng to mẫu. Thân, lỗ switch và nắp xem trước lấy từ cùng hình học với tệp xuất.
 3. Bấm **Xuất 3MF**. Tệp nằm trong thư mục `PromptToPrint` trong thư mục cá nhân của Windows. Đây là 3MF hình học, chưa có dữ liệu cắt lớp hay lệnh in.
+
+## Nâng phiên bản
+
+Nếu đã lưu nháp ở bản cũ, bấm **Mở bản lưu** trước khi lưu mới. Các bản dùng chung một ô nháp dù giải nén ở hai nơi. Xem [cách kiểm tra và cài bản cập nhật có chữ ký](UPDATES.md).
 
 ## Agent Bridge tùy chọn
 

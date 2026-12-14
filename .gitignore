@@ -1,0 +1,7 @@
+# Release signing material never belongs in a checkout.
+*.secret
+*.pfx
+*.p12
+*.key
+*.pem
+/dist/

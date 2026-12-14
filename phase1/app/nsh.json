@@ -1,15 +1,17 @@
 {
   "name": "Prompt to Print",
   "id": "app.prompttoprint.studio",
-  "version": "0.1.1",
-  "build": 2,
+  "version": "0.1.2-preview.1",
+  "build": 3,
   "capabilities": {
     "windows": { "kinds": ["normal"], "max": 1 },
     "network": {
       "http": [
-        { "host": "127.0.0.1", "port": 43127, "schemes": ["http"], "methods": ["POST"], "paths": ["/v1/propose"] }
+        { "host": "127.0.0.1", "port": 43127, "schemes": ["http"], "methods": ["POST"], "paths": ["/v1/propose"] },
+        { "host": "api.github.com", "port": 443, "schemes": ["https"], "methods": ["GET"], "paths": ["/repos/willpine88/prompt-to-print/releases"] }
       ]
     },
+    "openUrl": { "schemes": ["https"] },
     "fs": { "write": ["${homeDir}/PromptToPrint"] }
   }
 }

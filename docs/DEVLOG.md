@@ -48,3 +48,11 @@
 - Agent Bridge chỉ nghe trên loopback, ghép nối bằng mã phiên. Khi chọn gọi AI, Bridge gửi câu lệnh và sáu trường tham số đến OpenAI; API key ở tiến trình Bridge. App kiểm tra đầu ra và chỉ áp dụng sau khi người dùng duyệt. Chế độ mặc định vẫn offline.
 - Linux/Node 24: **19/19 test đạt** cho hình học, 3MF, khung xem và Bridge. NSH 0.9.0: check/build đạt, **8/8 test UI headless đạt**. Ca bổ sung dùng app qua HTTP loopback thật với Provider thử nghiệm; xác nhận sửa chữ, giữ lỗ 14 mm, hỏi lại khi chưa rõ và hoàn tác.
 - Đóng gói bản portable Windows x64 v0.1.1. Chưa gọi OpenAI với key thật, chưa chạy bản Windows mới trên máy thật, chưa cắt lớp hay in. Bước kế: smoke test bản mới và thử CLI slice với profile A2L đã resolve.
+
+## 14/12/2026 · Phiên 06 · Cập nhật bản Windows
+
+- GPT-6.3 Astra Max triển khai trình kiểm tra bản mới, giao diện và công cụ đóng gói `v0.1.2-preview.1` (build 3). App chỉ đọc danh sách GitHub Releases của dự án, bỏ bản nháp, chọn đúng kênh và ZIP Windows x64 mới hơn. Không gửi bản nháp, câu lệnh hay thông tin đăng nhập.
+- Kiểm tra lúc mở và mỗi 6 giờ nếu app vẫn chạy, có nút tắt. Chỉ tải sau khi xác nhận thư mục cài dành riêng cho app. NSH kiểm chữ ký và SHA-256, xếp lịch cài lúc đóng bình thường, không tự khởi động lại. Bản thiếu khóa xác minh chỉ báo tải thủ công. Giữ cùng ID và ô nháp; không tự ghi đè.
+- Linux/Node 24: **24/24 test đạt**. NSH 0.9.0: check/build đạt, **12/12 test headless** kể cả xác nhận/hủy cài, lỗi chữ ký, lỗi mạng. Ca riêng dùng đúng UI preview 0.1.0 và chuyển dữ liệu nháp qua hai engine headless: mở lại được COCA, thân 34 mm, lỗ 14 mm.
+- Tạo được ZIP Windows x64 thủ công và bộ ZIP + manifest ký bằng khóa thử. Đối chiếu digest và xác minh Ed25519 độc lập; manifest thay một byte bị từ chối. Đã xóa khóa thử. Truy vấn GitHub trực tiếp xác nhận chỉ có release cũ; transport NSH headless trên cloud không kết nối được GitHub, nên kiểm thử luồng cập nhật dùng phản hồi giả lập.
+- **Chưa phát hành bản mới hoặc cấu hình khóa ký phát hành.** Chưa chạy cài-on-close trên Windows thật. Bước tiếp theo: bootstrap một ZIP có khóa xác minh đã chốt, phát hành qua GitHub và chạy [checklist trên Windows](WINDOWS-SMOKE.md). Preview cũ cần tải bản có updater thủ công lần đầu.

@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "fs/promises";
 import { DEFAULT_SPEC, parsePrompt, to3mf, validateSpec, type ClickerSpec } from "./model";
 import { BridgeError, changes, requestProposal } from "./agent-client";
 import { Preview } from "./Preview";
+import { UpdateBar } from "./UpdateBar";
 
 const slot = "clicker.v1";
 const sample = "Tạo clicker 32x30x10 mm, lỗ switch 14 mm, thành 2 mm, chữ DEMO";
@@ -157,6 +158,7 @@ export function Studio() {
           <Action title="Xuất 3MF" run={() => file("export")} primary disabled={busy()} />
         </View>
       </View>
+      <UpdateBar />
       <Scroll style={{ flex: 1 }} contentStyle={{ padding: 20 }}>
         <View style={{ flexDirection: "row", gap: 18 }}>
           <View style={{ width: 330, backgroundColor: "#ffffff", borderRadius: 14, padding: 19, gap: 13 }}>

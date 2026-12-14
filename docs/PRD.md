@@ -47,6 +47,12 @@
 - Mỗi phiên append một mục vào `NHAT-KY-Prompt-to-Print.md` (hoặc `docs/DEVLOG.md` trong repo): ngày, phase, thay đổi, quyết định, tệp/commit, ca test và kết quả, lỗi tồn, bước kế. Phân biệt **đã kiểm thử thật**, **giả lập**, **chưa kiểm**. Không đưa bí mật hoặc mã truy cập máy vào repo/log.
 - GitHub: README mô tả phạm vi, PRD và nhật ký commit trước code. Kho mã công khai, không đưa dữ liệu cá nhân, thông tin đăng nhập hoặc mẫu khách hàng lên repo. Qua từng phase bằng bản demo và tiêu chí nghiệm thu, không đánh dấu xong vì chỉ đã dựng giao diện.
 
+### Yêu cầu cập nhật desktop · 14/12/2026
+
+- Windows kiểm tra phiên bản mới trong nền, không cản mở app khi mất mạng và không gửi nội dung thiết kế. Người dùng có thể tắt tự động kiểm tra và kiểm tra thủ công.
+- Chỉ tải và xếp lịch cài gói Windows có manifest ký hợp lệ, đúng phiên bản mới hơn và đúng kênh. Chỉ tải sau khi người dùng xác nhận thư mục cài riêng trong phiên hiện tại; sau đó cài lúc thoát, không tự khởi động lại. Bản không có khóa công khai chỉ dẫn đến GitHub Releases.
+- Giữ app ID và dữ liệu nháp đã lưu. Không tự ghi đè bản nháp; chỉ coi hoàn tất sau khi chạy ca nâng cấp và lỗi chữ ký/mạng trên Windows.
+
 ## 6. Nguồn và giả định kỹ thuật
 
 - [NSH Docs](https://nsh.dev/docs/) · [NSH Embedding](https://nsh.dev/docs/embedding/). NSH là bộ dựng UI/app native, không phải CAD kernel, slicer, driver hay runtime AI thay thế.
