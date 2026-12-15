@@ -37,6 +37,7 @@ test("copy only a confirmed local path after checking the reviewed digest twice"
   const app = await prepare(p => { reads.push(p); return fixture; });
   await app.press(review);
   await app.waitFor(confirm);
+  await app.waitUntil(() => app.layout(confirm)?.clipped === false && app.layout("handoff-path")?.clipped === false);
   expect(app.texts().join(" ")).toContain(slice.profile);
   expect(app.texts().join(" ")).toContain(slice.process);
   expect(app.texts().join(" ")).toContain(slice.material);

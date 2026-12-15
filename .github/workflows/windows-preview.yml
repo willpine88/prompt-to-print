@@ -1,0 +1,167 @@
+name: Windows preview
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: "Reviewed main commit (full 40-character SHA)"
+        required: true
+        type: string
+      publish:
+        description: "Publish the verified manual-only ZIP as a public prerelease"
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-preview
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: github.repository == 'willpine88/prompt-to-print' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: "1"
+    outputs:
+      version: ${{ steps.smoke.outputs.version }}
+      digest: ${{ steps.smoke.outputs.digest }}
+    steps:
+      - name: Guard the reviewed commit
+        env:
+          EXPECTED: ${{ inputs.expected_sha }}
+        run: |
+          if ($env:EXPECTED -cne $env:GITHUB_SHA) { throw "Wrong main SHA" }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Fetch pinned Windows x64 tools
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          Set-Location $env:RUNNER_TEMP
+          function Fetch($uri, $name, $digest) {
+            Invoke-WebRequest -Uri $uri -OutFile $name
+            if ((Get-FileHash -Algorithm SHA256 $name).Hash -ne $digest) { throw "Bad hash: $name" }
+            tar -xf $name
+          }
+          Fetch 'https://github.com/longbridge/nsh/releases/download/v0.9.0/nsh-windows-x86_64.zip' 'sdk.zip' '2fded0e8d9634a81e4d9cabba297a7e1a17786664f318eb19851c873e856a8c4'
+          Fetch 'https://github.com/longbridge/nsh/releases/download/v0.9.0/nsh-windows-linker.tar.gz' 'linker.tgz' 'eff9e79bee1c2dd226892f99deec64c10f94aab23a23b7c4c8f82865b73fcb44'
+          Fetch 'https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip' 'node.zip' '97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc'
+          Fetch 'https://registry.npmjs.org/@typescript/typescript-win32-x64/-/typescript-win32-x64-7.0.2.tgz' 'tsc.tgz' '61fc4e141d2bc687db580e71bbfa63b9c209f0310645d82ca1b457eb3a24fd19'
+          "$env:RUNNER_TEMP\nsh\bin" >> $env:GITHUB_PATH
+          "$env:RUNNER_TEMP\node-v24.24.0-win-x64" >> $env:GITHUB_PATH
+          "NSH_TSC=$env:RUNNER_TEMP\package\lib\tsc.exe" >> $env:GITHUB_ENV
+      - name: Verify model, services, NSH and package boundaries
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ((node --version) -ne 'v24.24.0') { throw "Wrong Node version" }
+          python -B -m unittest discover -s tools/phase0 -v
+          $tests = (Get-ChildItem phase1,phase2,phase3 -Filter '*.test.mjs' -File -Recurse).FullName
+          if (!$tests) { throw "No Node tests" }
+          node --test @tests
+          Push-Location phase1/app
+          nsh check
+          nsh test --release
+          Pop-Location
+          python -B tools/test-build-windows.py --out dist/manual
+      - name: Open the exact portable ZIP in a fresh Windows session
+        id: smoke
+        run: |
+          $config = Get-Content -Raw phase1/app/nsh.json | ConvertFrom-Json
+          $v = $config.version
+          if ($v -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$') { throw "Preview tags only" }
+          $zip = "dist/manual/Prompt-to-Print-$v-windows-x86_64.zip"
+          $digest = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          $dest = Join-Path $env:RUNNER_TEMP 'Extracted preview'
+          Expand-Archive -LiteralPath $zip -DestinationPath $dest
+          $app = Join-Path $dest 'Prompt to Print'
+          $title = "Prompt to Print · v$v · build $($config.build)"
+          $p = Start-Process -FilePath (Join-Path $app 'Prompt to Print.exe') -WorkingDirectory $app -PassThru
+          try {
+            for ($i = 0; $i -lt 45; $i++) {
+              Start-Sleep -Seconds 1
+              $p.Refresh()
+              if ($p.HasExited) { throw "Unexpected exit: $($p.ExitCode)" }
+              if ($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle -ceq $title -and $p.Responding) { break }
+            }
+            if ($i -eq 45) { throw "No responsive app window with the expected build number" }
+            if (!$p.CloseMainWindow() -or !$p.WaitForExit(15000) -or $p.ExitCode -ne 0) { throw "Normal quit failed" }
+          } finally {
+            if (!$p.HasExited) { $p.Kill() }
+            $p.Dispose()
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "digest=$digest" >> $env:GITHUB_OUTPUT
+          "$title · Windows x64 launch and quit passed. ZIP SHA-256: $digest" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.publish
+        with:
+          name: preview-${{ github.run_attempt }}
+          path: dist/manual/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  prerelease:
+    needs: windows
+    if: inputs.publish && github.repository == 'willpine88/prompt-to-print' && github.ref == 'refs/heads/main' && inputs.expected_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # No checkout and no execution of the downloaded app in the write-capable job.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: preview-${{ github.run_attempt }}
+          path: manual
+          digest-mismatch: error
+      - name: Draft, verify both uploaded files, then publish the prerelease
+        working-directory: manual
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.windows.outputs.version }}
+          DIGEST: ${{ needs.windows.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ && $DIGEST =~ ^[0-9a-f]{64}$ ]]
+          tag="v$VERSION"
+          zip="Prompt-to-Print-$VERSION-windows-x86_64.zip"
+          api="repos/$GH_REPO"
+          check_tip() {
+            head_sha=$(gh api "$api/branches/main" --jq .commit.sha)
+            test "$head_sha" = "$GITHUB_SHA"
+            refs=$(gh api "$api/git/matching-refs/tags/$tag")
+            # Never reuse an existing tag. At the draft gate a tag may still
+            # be absent; if present it must already resolve to this exact SHA.
+            jq -e --arg ref "refs/tags/$tag" --arg sha "$1" '
+              all(.[]; .ref != $ref or ($sha != "" and .object.type == "commit" and .object.sha == $sha))
+            ' <<< "$refs" >/dev/null
+          }
+          releases() {
+            gh api --paginate "$api/releases?per_page=100" | jq -r --arg tag "$tag" '.[] | select(.tag_name==$tag) | .id'
+          }
+          check_tip ""
+          ids=$(releases)
+          test -z "$ids"
+          test "$(sha256sum "$zip" | cut -d' ' -f1)" = "$DIGEST"
+          printf '%s  %s\n' "$DIGEST" "$zip" | cmp - "$zip.sha256"
+          checksum=$(sha256sum "$zip.sha256" | cut -d' ' -f1)
+          notes="Windows x64 portable. Giải nén vào thư mục riêng, mở Prompt to Print.exe. Xem docs/PREVIEW-QUICKSTART.md. Bản chưa ký, chỉ kiểm tra cập nhật; tải và cài thủ công. Không kèm Bambu Studio, không tự khởi động máy in. SHA-256: $DIGEST. Commit: $GITHUB_SHA."
+          gh release create "$tag" "$zip" "$zip.sha256" --draft --prerelease --target "$GITHUB_SHA" --title "Prompt to Print $tag" --notes "$notes"
+          id=$(releases)
+          [[ $id =~ ^[0-9]+$ ]]
+          gh api "$api/releases/$id" | jq -e --arg sha "$GITHUB_SHA" --arg zip "$zip" --arg hash "$DIGEST" --arg sum "$checksum" '
+            .draft and .prerelease and .target_commitish == $sha and
+            (.assets | length == 2 and all(.[]; .state == "uploaded") and
+             any(.[]; .name == $zip and .digest == ("sha256:" + $hash)) and
+             any(.[]; .name == ($zip + ".sha256") and .digest == ("sha256:" + $sum)))'
+          check_tip "$GITHUB_SHA"
+          gh api --method PATCH "$api/releases/$id" -F draft=false -F prerelease=true -f make_latest=false |
+            jq -e --arg tag "$tag" '.tag_name == $tag and .prerelease and (.draft|not)'
+          test "$(gh api "$api/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
+          echo "https://github.com/$GH_REPO/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"

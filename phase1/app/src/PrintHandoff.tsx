@@ -1,4 +1,4 @@
-import { Clipboard, Text, View, cleanup, effect, signal } from "nsh";
+import { Clipboard, Text, View, cleanup, effect, signal, type ViewRef } from "nsh";
 import { Button } from "nsh/base";
 import { homedir } from "os";
 import { readFile } from "fs/promises";
@@ -31,6 +31,7 @@ export function PrintHandoff(props: { job: SliceResult | null }) {
   const status = signal<HandoffStatus | "checking" | "copying" | "idle" | "review">("idle");
   const reviewed = () => status() === "review" || status() === "copied" || status() === "requested" || status() === "failed";
   let generation = 0;
+  let panel: ViewRef | undefined;
   function reset() {
     generation++;
     ticket.set(null);
@@ -38,6 +39,9 @@ export function PrintHandoff(props: { job: SliceResult | null }) {
   }
   effect(() => { void props.job; reset(); });
   cleanup(() => { generation++; });
+  effect(() => {
+    if (reviewed() || status() === "invalid" || status() === "stale") panel?.reveal();
+  });
 
   async function check(intent: "review" | "copy") {
     const source = props.job, before = generation;
@@ -67,7 +71,7 @@ export function PrintHandoff(props: { job: SliceResult | null }) {
   return (
     <View>
       {props.job?.preview.length ? (
-        <View style={{ backgroundColor: "#edf8f3", padding: 12, borderRadius: 9, gap: 8 }}>
+        <View ref={node => { panel = node; }} style={{ backgroundColor: "#edf8f3", padding: 12, borderRadius: 9, gap: 8 }}>
           <Text style={{ color: teal, fontSize: 14, fontWeight: 650 }}>Bambu Studio · Chỉ xem thử, chưa gửi máy in</Text>
           {status() === "idle" ?
             <Action title="Kiểm tra gói cắt lớp" run={() => check("review")} /> : null}
