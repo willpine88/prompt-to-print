@@ -1,6 +1,6 @@
 // The packaged identity must agree with nsh.json (tested and checked by the publisher).
-export const VERSION = "0.1.2-preview.1";
-export const BUILD = 3;
+export const VERSION = "0.1.3-preview.1";
+export const BUILD = 4;
 const repo = "willpine88/prompt-to-print";
 const releases = "https://github.com/" + repo + "/releases";
 export const RELEASES_API = "https://api.github.com/repos/" + repo + "/releases?per_page=30";

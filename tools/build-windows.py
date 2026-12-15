@@ -23,12 +23,48 @@ EXTRAS = (
     "phase2/agent-bridge/server.mjs",
     "phase2/agent-bridge/openai.mjs",
     "phase2/agent-bridge/propose.mjs",
+    "phase3/slicer/README.md",
+    "phase3/slicer/server.mjs",
+    "phase3/slicer/engine.mjs",
+    "phase3/slicer/profiles.mjs",
+    "phase3/slicer/plate.mjs",
+    "phase4/README.md",
 )
 
 
 def require(condition, reason):
     if not condition:
         raise SystemExit(reason)
+
+
+def check_package(archive, version, key):
+    """Reject non-x64 runners and unexpected files before they can be signed."""
+    root = NAME + "/"
+    metadata = root + "nsh/app.json"
+    runner = root + NAME + ".exe"
+    updater = root + "nsh/assets/nsh-updater.json"
+    files = {runner, metadata, root + "nsh/bundle.nshc", root + "nsh/capabilities.json",
+             root + "NSH-LICENSE-APACHE.txt", *(root + member for member in EXTRAS)}
+    if key:
+        files.add(updater)
+    with zipfile.ZipFile(archive) as z:
+        names = z.namelist()
+        dirs = {root, root + "nsh/", root + "nsh/assets/"}
+        require(len(names) == len(set(names)) and set(names) - dirs == files,
+                "Unexpected, missing or duplicate release files")
+        require(not z.testzip(), "ZIP integrity check failed")
+        with z.open(runner) as exe:
+            header = exe.read(4096)
+        offset = int.from_bytes(header[60:64], "little")
+        require(header[:2] == b"MZ" and header[offset:offset+6] == b"PE\0\0\x64\x86",
+                "Expected a Windows x86_64 executable")
+        app = json.loads(z.read(metadata))
+        require((app["id"], app["name"], app["version"]) == (APP_ID, NAME, version),
+                "Packaged application identity mismatch")
+        if key:
+            settings = json.loads(z.read(updater))
+            require(settings.get("publicKey") == key and settings.get("source") == "runtime"
+                    and not settings.get("allowHttp"), "Wrong signing key or update source")
 
 
 def build():
@@ -44,7 +80,8 @@ def build():
     if bool(args.public_key) != bool(args.signing_key):
         parser.error("Supply both keys for a signed build; supply neither for --manual-only")
     out = args.out.resolve()
-    require(not out.exists(), "Choose a new output directory")
+    require(not out.exists() and not out.is_relative_to(APP / "src"),
+            "Choose a new output directory outside app/src")
     nsh = shutil.which(args.nsh)
     require(nsh, "NSH CLI not found")
     nsh = Path(nsh).resolve()
@@ -56,11 +93,13 @@ def build():
     require(config["id"] == APP_ID and config["name"] == NAME and "updater" not in config,
             "Unexpected host configuration")
     version = config["version"]
-    require(re.fullmatch(r"\d+\.\d+\.\d+(?:-(preview|beta|rc|dev)\.\d+)?", version),
+    number = r"(?:0|[1-9][0-9]{0,8})"
+    require(re.fullmatch(rf"{number}\.{number}\.{number}(?:-(preview|beta|rc|dev)\.{number})?", version),
             "Unsupported version")
     source = (APP / "src/updates.ts").read_text("utf-8")
     require(f'export const VERSION = "{version}";' in source and
             f'export const BUILD = {config["build"]};' in source, "App version/build mismatch")
+    key = None
     if not args.manual_only:
         public, secret = args.public_key.resolve(), args.signing_key.resolve()
         require(all(p.is_file() and not p.is_relative_to(ROOT) for p in (public, secret)),
@@ -69,6 +108,9 @@ def build():
         require(len(base64.b64decode(key, validate=True)) == 32, "Invalid NSH public key")
         config["updater"] = {"source": "runtime", "publicKey": key}
 
+    for path in [APP / "App.tsx", APP / "nsh.json", APP / "src", *(APP / "src").rglob("*"),
+                 *(ROOT / member for member in EXTRAS)]:
+        require(path.exists() and path.resolve() == path, f"Missing or linked source: {path.name}")
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         work = Path(tmp)
@@ -85,17 +127,9 @@ def build():
             z.write(license_path, NAME + "/NSH-LICENSE-APACHE.txt")
             for member in EXTRAS:
                 z.write(ROOT / member, NAME + "/" + member)
-        with zipfile.ZipFile(archive) as z:
-            require(not z.testzip() and len(z.namelist()) == len(set(z.namelist())), "Invalid ZIP")
-            require(all(n.startswith(NAME + "/") for n in z.namelist()), "App root changed")
-            updater_file = NAME + "/nsh/assets/nsh-updater.json"
-            if args.manual_only:
-                require(updater_file not in z.namelist(), "Unexpected updater configuration")
-            else:
-                settings = json.loads(z.read(updater_file))
-                require(settings.get("publicKey") == key and settings.get("source") == "runtime"
-                        and not settings.get("allowHttp"), "Wrong signing key or update source")
+        check_package(archive, version, key)
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        (dist / (archive.name + ".sha256")).write_bytes(f"{digest}  {archive.name}\n".encode("ascii"))
         if not args.manual_only:
             base = BASE + version
             subprocess.run([nsh, "update-manifest", archive, "--key", secret, "--base-url", base,

@@ -1,17 +1,73 @@
 {
   "name": "Prompt to Print",
   "id": "app.prompttoprint.studio",
-  "version": "0.1.2-preview.1",
-  "build": 3,
+  "version": "0.1.3-preview.1",
+  "build": 4,
   "capabilities": {
-    "windows": { "kinds": ["normal"], "max": 1 },
+    "windows": {
+      "kinds": [
+        "normal"
+      ],
+      "max": 1
+    },
     "network": {
       "http": [
-        { "host": "127.0.0.1", "port": 43127, "schemes": ["http"], "methods": ["POST"], "paths": ["/v1/propose"] },
-        { "host": "api.github.com", "port": 443, "schemes": ["https"], "methods": ["GET"], "paths": ["/repos/willpine88/prompt-to-print/releases"] }
+        {
+          "host": "127.0.0.1",
+          "port": 43127,
+          "schemes": [
+            "http"
+          ],
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/v1/propose"
+          ]
+        },
+        {
+          "host": "127.0.0.1",
+          "port": 43128,
+          "schemes": [
+            "http"
+          ],
+          "methods": [
+            "POST"
+          ],
+          "paths": [
+            "/v1/slice"
+          ]
+        },
+        {
+          "host": "api.github.com",
+          "port": 443,
+          "schemes": [
+            "https"
+          ],
+          "methods": [
+            "GET"
+          ],
+          "paths": [
+            "/repos/willpine88/prompt-to-print/releases"
+          ]
+        }
       ]
     },
-    "openUrl": { "schemes": ["https"] },
-    "fs": { "write": ["${homeDir}/PromptToPrint"] }
+    "openUrl": {
+      "schemes": [
+        "https"
+      ]
+    },
+    "homeDir": true,
+    "clipboard": true,
+    "fs": {
+      "read": [
+        "${homeDir}/PromptToPrint/slices"
+      ],
+      "write": [
+        "${homeDir}/PromptToPrint"
+      ]
+    },
+    "picker": true
   }
 }

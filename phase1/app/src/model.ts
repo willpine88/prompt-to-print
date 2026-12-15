@@ -7,12 +7,61 @@ export const DEFAULT_SPEC: ClickerSpec = Object.freeze({
   width: 30, depth: 30, height: 10, wall: 2, switchCutout: 14, label: "DEMO",
 });
 
+const labelError = () => new Error("Chữ nổi: nhập trọn một tên gồm 1–8 ký tự A–Z hoặc 0–9, không dấu cách. Dùng “xóa chữ” để bỏ chữ.");
+function labelValue(value: string): string {
+  // Check *before* uppercasing: ß, ı, etc. must not silently become ASCII.
+  if (!/^[A-Za-z0-9]{1,8}$/.test(value) ||
+      /\d[xX]\d|^\d+(?:mm|cm|inches|inch|in|m)$|^(?:width|depth|height|wall|cutout|switch)\d+$/i.test(value)) {
+    throw labelError();
+  }
+  return value.toUpperCase();
+}
+
+/** Read the entire literal, or fail before interpreting any of its text as geometry. */
+export function quotedLabel(prompt: string): { token: string; value: string } | undefined {
+  const marks = prompt.match(/["'“”‘’]/g);
+  if (!marks) return;
+  const token = prompt.match(/(?:"[^"]*"|'[^']*'|“[^”]*”|‘[^’]*’)(?=$|[\s,;.!])/);
+  if (marks.length !== 2 || !token) throw labelError();
+  return { token: token[0], value: labelValue(token[0].slice(1, -1)) };
+}
+
 /** Local templates, not a general-purpose language model or a code interpreter. */
 export function parsePrompt(prompt: string, previous: ClickerSpec = DEFAULT_SPEC): ClickerSpec {
-  const text = prompt.trim().normalize("NFC");
-  if (!text || text.length > 512) throw new Error("Nhập yêu cầu từ 1 đến 512 ký tự.");
+  const raw = prompt.trim();
+  if (!raw || raw.length > 512) throw new Error("Nhập yêu cầu từ 1 đến 512 ký tự.");
+  const literal = quotedLabel(raw);
+  let text = raw.normalize("NFC");
   const next = { ...previous };
   let recognized = false;
+  const fields = {
+    width: "rộng|ngang|width", depth: "sâu|dài|depth", height: "cao|height",
+    switchCutout: "lỗ(?:\\s+switch)?|switch(?:\\s+cutout)?|cutout",
+    wall: "độ dày|dày|thành(?:\\s+vỏ)?|vách|wall",
+  };
+  const clear = /(?:^|[\s,;])(?:xóa|xoá|bỏ|không)\s+chữ(?=$|[\s,;.!])/i;
+  const label = /(?:^|[\s,;])(?:chữ(?:\s+trên\s+nắp)?|label|text)(?=$|[\s=:"“'‘])\s*(?:(?:thành|là|=|:)\s*)?/i;
+  const prefix = text.match(label);
+  if (clear.test(text)) {
+    if (literal) throw labelError();
+    text = text.replace(clear, " ");
+    next.label = ""; recognized = true;
+  } else if (prefix) {
+    const tail = text.slice(prefix.index! + prefix[0].length);
+    const token = literal?.token ?? tail.match(/^[^\s,;.!]+/)?.[0];
+    if (!token || !tail.startsWith(token)) throw labelError();
+    const rest = tail.slice(token.length);
+    // Prevent a multi-word name from becoming just its first word.
+    const nextField = new RegExp("^[\\s,;]+(?:(?:" + Object.values(fields).join("|") +
+      ")\\s*(?:[=:]|là|thành)?\\s*-?\\d|-?\\d+(?:[.,]\\d+)?\\s*[x×*])", "i");
+    if (!/^[.!]?$/.test(rest.trim()) && !nextField.test(rest)) throw labelError();
+    next.label = literal?.value ?? labelValue(token);
+    // Remove both the marker and the literal before checking units or dimensions.
+    text = text.slice(0, prefix.index) + " " + rest;
+    recognized = true;
+  } else if (literal) throw labelError();
+  if (label.test(text)) throw labelError();
+
   const num = (v: string) => Number(v.replace(",", "."));
   const scalar = "(-?\\d+(?:[.,]\\d+)?)";
   const units = "(?:\\s*mm)?(?=$|[\\s,;.!])";
@@ -24,22 +73,10 @@ export function parsePrompt(prompt: string, previous: ClickerSpec = DEFAULT_SPEC
     [next.width, next.depth, next.height] = dims.slice(1).map(num) as [number, number, number];
     recognized = true;
   }
-  const fields = {
-    width: "rộng|ngang|width", depth: "sâu|dài|depth", height: "cao|height",
-    switchCutout: "lỗ(?:\\s+switch)?|switch(?:\\s+cutout)?|cutout",
-    wall: "độ dày|dày|thành(?:\\s+vỏ)?|vách|wall",
-  };
   for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
     const field = new RegExp("(?:^|[\\s,;])(?:" + fields[key] + ")\\s*(?:[=:]|là|thành)?\\s*" + scalar + units, "i");
-    // A numeric label such as “đổi chữ thành 2026” must not become the wall thickness.
-    const match = text.replace(/chữ(?:\s+trên\s+nắp)?\s+thành/gi, "chữ").match(field);
+    const match = text.match(field);
     if (match) { next[key] = num(match[1]!); recognized = true; }
-  }
-  const label = text.match(/(?:^|[\s,;])(?:chữ(?:\s+trên\s+nắp)?|label|text)\s*(?:thành|là|=|:)?\s*["“']?([^\s,;.!“”"']+)/i);
-  if (/(?:xóa|xoá|bỏ|không)\s+chữ/i.test(text)) {
-    next.label = ""; recognized = true;
-  } else if (label) {
-    next.label = label[1]!.toUpperCase(); recognized = true;
   }
   if (!recognized && !/^(?:tạo\s+)?(?:mẫu\s+)?(?:vỏ\s+)?clicker(?:\s+mới)?[.!]?$/i.test(text)) {
     throw new Error("Ví dụ: Tạo clicker 32x30x10 mm, lỗ switch 14 mm, thành 2 mm, chữ DEMO.");

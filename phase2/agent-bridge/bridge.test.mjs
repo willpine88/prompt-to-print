@@ -168,3 +168,19 @@ test("CLI fails closed when no key is configured; users cannot choose an upstrea
   assert.match(run.stderr, /OPENAI_API_KEY/);
   assert.throws(() => openAIProvider("fake", fetch, "unlisted"));
 });
+
+test("Bridge matches the full quoted name and does not treat its digits as dimensions", async () => {
+  const quoted = {prompt: 'Đổi chữ thành "2026"', current};
+  assert.deepEqual(await propose(quoted, offlineProvider), {kind: "proposal", spec: {...current, label: "2026"}});
+  await assert.rejects(propose({prompt: 'Đổi chữ thành "MINH", giữ chữ MIN nếu cần', current},
+    () => patch({label: "MIN"})), /Invalid proposal/);
+  await assert.rejects(propose({prompt: 'Đổi chữ thành "20", giữ nguyên chiều rộng', current},
+    () => patch({label: "20", width: 20})));
+  let calls = 0;
+  for (const bad of ['"MINH AN"', '“32x30x9”', '"A', '"AN" "MINH"']) {
+    const reply = await propose({prompt: "rộng 36, đổi chữ thành " + bad, current},
+      () => { calls++; return patch({width: 36, label: "MINH"}); });
+    assert.equal(reply.kind, "clarify");
+  }
+  assert.equal(calls, 0);
+});

@@ -105,3 +105,20 @@ test("label is raised mesh; deterministic exports and invariant base", () => {
   assert.equal(inspect(base).volume, (32*30-14*14)*10);
 });
 
+
+test("quoted names are one token, never geometry or inches; reject the entire ambiguous edit", () => {
+  const previous = Object.freeze({...DEFAULT_SPEC, width: 34, wall: 1.8, switchCutout: 14.2});
+  for (const name of ['"2026"', "“2026”", "'2026'", "‘2026’", "2026"]) {
+    assert.deepEqual(parsePrompt("đổi chữ trên nắp thành " + name, previous), {...previous, label: "2026"});
+  }
+  assert.deepEqual(parsePrompt('rộng 35, chữ "coca", cao 12', previous),
+    {...previous, width: 35, height: 12, label: "COCA"});
+  for (const bad of ['"MINH AN"', "MINH AN", "MINH.AN", "MINH,AN", "MINH WALL", "‘MINH,AN’", '"32x30x10"', '"2X2X2"', '"14mm"', '"wall2"',
+      '“cao 12”', '"ĐỖ"', '"ß"', '"K"', '"COCA', '"AB”', '""', '"A" "B"', '"COCA"XX', '"TEST" chữ B']) {
+    assert.throws(() => parsePrompt("rộng 38, đổi chữ thành " + bad, previous), /Chữ nổi/, bad);
+  }
+  for (const bad of ['rộng 12"', 'rộng 12 cm, chữ "2026"', 'rộng 39, "32x30x10"']) {
+    assert.throws(() => parsePrompt(bad, previous));
+  }
+  assert.deepEqual(previous, {...DEFAULT_SPEC, width: 34, wall: 1.8, switchCutout: 14.2});
+});

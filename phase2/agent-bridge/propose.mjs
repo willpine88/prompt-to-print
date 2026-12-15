@@ -1,6 +1,6 @@
 // No project state here. The desktop must still validate, show the diff and ask
 // for confirmation against the same revision that supplied 'current'.
-import { parsePrompt, validateSpec } from "../../phase1/app/src/model.ts";
+import { parsePrompt, quotedLabel, validateSpec } from "../../phase1/app/src/model.ts";
 
 export const fields = ["width", "depth", "height", "wall", "switchCutout", "label"];
 
@@ -57,6 +57,10 @@ function permitsDimension(key, prompt, next, previous) {
 
 export async function propose(data, provider, signal) {
   if (!validRequest(data)) throw new Error("Invalid input");
+  // Invalid literals cannot be turned into partial labels by either provider.
+  let literal;
+  try { literal = quotedLabel(data.prompt.trim()); }
+  catch { return {kind: "clarify", question: "Nhập một tên gồm 1–8 ký tự A–Z hoặc 0–9, không dấu cách."}; }
   const prompt = data.prompt.trim().normalize("NFC");
   const current = Object.freeze({...data.current});
   const result = await provider(Object.freeze({prompt, current}), signal);
@@ -70,6 +74,7 @@ export async function propose(data, provider, signal) {
   const patch = result?.patch;
   if (result?.kind !== "proposal" || !exactKeys(result, ["kind", "patch"]) ||
       !patch || typeof patch !== "object" || Array.isArray(patch)) reject();
+  if (literal && (patch.label ?? current.label) !== literal.value) reject();
   const spec = {...current};
   for (const [key, value] of Object.entries(patch)) {
     if (!fields.includes(key)) reject();

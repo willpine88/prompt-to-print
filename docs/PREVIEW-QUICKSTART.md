@@ -4,6 +4,11 @@
 2. Bấm **Đổi chữ thành COCA**, rồi xoay và phóng to mẫu. Thân, lỗ switch và nắp xem trước lấy từ cùng hình học với tệp xuất.
 3. Bấm **Xuất 3MF**. Tệp nằm trong thư mục `PromptToPrint` trong thư mục cá nhân của Windows. Đây là 3MF hình học, chưa có dữ liệu cắt lớp hay lệnh in.
 
+## Lưu dự án và chuẩn bị in
+
+- **Xuất dự án** lưu tệp chỉnh sửa `.ptp.json` riêng, không ghi đè ô nháp. **Mở dự án** để nạp lại từ tệp.
+- **Chuẩn bị in** dùng [bộ cắt lớp cục bộ](../phase3/slicer/README.md) nếu đã cài đúng Bambu Studio. Chỉ dùng mẫu thử, không dùng bản cắt để khởi động máy. [Luồng kiểm tra trước khi in](../phase4/README.md).
+
 ## Nâng phiên bản
 
 Nếu đã lưu nháp ở bản cũ, bấm **Mở bản lưu** trước khi lưu mới. Các bản dùng chung một ô nháp dù giải nén ở hai nơi. Xem [cách kiểm tra và cài bản cập nhật có chữ ký](UPDATES.md).

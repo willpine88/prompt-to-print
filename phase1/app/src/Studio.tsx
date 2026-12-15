@@ -1,9 +1,11 @@
-import { Scroll, Storage, Text, View, signal } from "nsh";
+import { Scroll, Storage, Text, View, signal, type ViewRef } from "nsh";
 import { Button, Input } from "nsh/base";
 import { mkdir, writeFile } from "fs/promises";
 import { DEFAULT_SPEC, parsePrompt, to3mf, validateSpec, type ClickerSpec } from "./model";
+import { exportProject, parseDraft, pickProject } from "./project";
 import { BridgeError, changes, requestProposal } from "./agent-client";
 import { Preview } from "./Preview";
+import { SlicePanel } from "./SlicePanel";
 import { UpdateBar } from "./UpdateBar";
 
 const slot = "clicker.v1";
@@ -24,6 +26,7 @@ function Action(p: { title: string; run: () => void; primary?: boolean; disabled
 }
 
 export function Studio() {
+  let preparation: ViewRef | undefined;
   const spec = signal<ClickerSpec>(DEFAULT_SPEC);
   const prompt = signal("");
   const agent = signal(false);
@@ -117,14 +120,20 @@ export function Studio() {
     report(back ? "Đã hoàn tác." : "Đã làm lại.");
   }
 
-  async function file(action: "save" | "open" | "export") {
+  async function file(action: "save" | "open" | "export" | "backup" | "import") {
     if (busy()) return;
     busy.set(true);
     try {
       if (action === "open") {
         const saved = await Storage.getItem(slot);
         if (!saved) return report("Chưa có bản lưu.", true);
-        commit(JSON.parse(saved), "Đã mở bản lưu.");
+        commit(parseDraft(saved), "Đã mở bản lưu.");
+      } else if (action === "import") {
+        const next = await pickProject();
+        if (!next) return report("Đã hủy mở dự án.");
+        commit(next, "Đã mở dự án. Bản nháp trên máy vẫn giữ nguyên.");
+      } else if (action === "backup") {
+        report("Đã xuất dự án vào thư mục cá nhân: " + await exportProject(spec()));
       } else {
         const current = spec();
         check(current);
@@ -155,7 +164,8 @@ export function Studio() {
           <Action title="Hoàn tác" run={() => history(true)} disabled={busy() || !undo().length} />
           <Action title="Làm lại" run={() => history(false)} disabled={busy() || !redo().length} />
           <Action title="Mặc định" run={() => commit(DEFAULT_SPEC, "Đã đặt lại mẫu.")} disabled={busy()} />
-          <Action title="Xuất 3MF" run={() => file("export")} primary disabled={busy()} />
+          <Action title="Xuất 3MF" run={() => file("export")} disabled={busy()} />
+          <Action title="Chuẩn bị in" run={() => preparation?.reveal()} primary />
         </View>
       </View>
       <UpdateBar />
@@ -204,6 +214,11 @@ export function Studio() {
               <Action title="Mở bản lưu" run={() => file("open")} disabled={busy()} />
             </View>
             <Text style={small}>Lưu nháp sẽ thay bản lưu trước trên máy.</Text>
+            <View style={row}>
+              <Action title="Xuất dự án" run={() => file("backup")} disabled={busy()} />
+              <Action title="Mở dự án" run={() => file("import")} disabled={busy()} />
+            </View>
+            <Text style={small}>Tệp .ptp.json lưu kích thước và chữ để chỉnh tiếp. Mở dự án không ghi đè bản nháp.</Text>
           </View>
           <View style={{ flex: 1, gap: 12 }}>
             <Preview spec={spec()} />
@@ -213,8 +228,11 @@ export function Studio() {
               <Text style={bold}>{"02   Nắp    " + mm(spec().width - 2 * spec().wall, spec().depth - 2 * spec().wall, spec().wall)}</Text>
               <Text style={small}>{spec().label ? "Chữ nổi 0.6 mm: " + spec().label : "Nắp không chữ"}</Text>
             </View>
-            <Text style={{ color: "#814512", fontSize: 14 }}>Mẫu thử chưa có chân gắn switch, chưa kiểm tra độ vừa. Tệp 3MF chỉ chứa hình học, chưa cắt lớp hay gửi máy in.</Text>
+            <Text style={{ color: "#814512", fontSize: 14 }}>Mẫu thử chưa có chân gắn switch, chưa kiểm tra độ vừa. Nút “Xuất 3MF” chỉ xuất hình học. Cắt lớp riêng ở mục Chuẩn bị in.</Text>
           </View>
+        </View>
+        <View style={{ marginTop: 16 }} ref={node => { preparation = node; }}>
+          <SlicePanel spec={spec()} profile="a2l-04-pla-020" />
         </View>
       </Scroll>
     </View>
